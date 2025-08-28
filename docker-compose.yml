@@ -1,0 +1,79 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: riskwise-irm:latest
+    container_name: riskwise-irm-app
+    restart: unless-stopped
+    working_dir: /var/www
+    volumes:
+      - ./app:/var/www/app
+      - ./config:/var/www/config
+      - ./database:/var/www/database
+      - ./resources:/var/www/resources
+      - ./routes:/var/www/routes
+      - ./.env:/var/www/.env
+      - ./composer.json:/var/www/composer.json
+      - ./composer.lock:/var/www/composer.lock
+      - ./artisan:/var/www/artisan
+      - ./storage:/var/www/storage
+      - ./bootstrap/cache:/var/www/bootstrap/cache
+      - app-public:/var/www/public
+    networks:
+      - riskwise-network
+    depends_on:
+      - db
+    environment:
+      - DB_HOST=db
+      - DB_DATABASE=riskwise
+      - DB_USERNAME=riskwise
+      - DB_PASSWORD=secret
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+        reservations:
+          memory: 1G
+
+  db:
+    image: mysql:8.0
+    container_name: riskwise-irm-db
+    restart: unless-stopped
+    environment:
+      - MYSQL_DATABASE=riskwise
+      - MYSQL_USER=riskwise
+      - MYSQL_PASSWORD=secret
+      - MYSQL_ROOT_PASSWORD=secret
+    volumes:
+      - dbdata:/var/lib/mysql
+    networks:
+      - riskwise-network
+    ports:
+      - "3306:3306"
+
+  nginx:
+    image: nginx:alpine
+    container_name: riskwise-irm-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./docker/nginx:/etc/nginx/conf.d
+      - app-public:/var/www/public
+    networks:
+      - riskwise-network
+    depends_on:
+      - app
+
+networks:
+  riskwise-network:
+    driver: bridge
+
+volumes:
+  dbdata:
+    driver: local
+  app-public:
+    driver: local
